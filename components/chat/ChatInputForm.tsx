@@ -31,12 +31,15 @@ export default function ChatInputForm({
       onNewMessage();
       dispatch(
         addNewMessage({
-          _id: Date.now().toString(),
-          text,
-          status: "sending",
-          conversation: conversationId,
-          createdAt: new Date().toISOString(),
-          sender: currentUserId,
+          conversationId: conversationId,
+          messages: {
+            _id: Date.now().toString(),
+            text,
+            status: "sending",
+            conversation: conversationId,
+            createdAt: new Date().toISOString(),
+            sender: currentUserId,
+          },
         }),
       );
 

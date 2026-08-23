@@ -24,7 +24,12 @@ export function useSocket() {
     });
 
     socket.on("message:new", (message: Message) => {
-      dispatch(addNewMessage(message));
+      dispatch(
+        addNewMessage({
+          conversationId: message.conversation,
+          messages: message,
+        }),
+      );
       shouldScrollToBottomRef.current = true;
       dispatch(chatApiSlice.util.invalidateTags(["Conversation"]));
     });

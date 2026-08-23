@@ -72,7 +72,12 @@ export const chatApiSlice = apiSlice.injectEndpoints({
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
-          dispatch(updateLastMessage(data));
+          dispatch(
+            updateLastMessage({
+              conversationId: data.conversation,
+              messages: data,
+            }),
+          );
         } catch {}
       },
     }),

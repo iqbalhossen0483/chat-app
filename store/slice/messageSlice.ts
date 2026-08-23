@@ -2,54 +2,97 @@ import { Message } from "@/types/type";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 type initialState = {
+  activeConversationId: string;
+  conversations: {
+    conversationId: string;
+    messages: Message[];
+    hasMore: boolean;
+  }[];
+};
+
+type conversation = {
+  conversationId: string;
   messages: Message[];
   hasMore: boolean;
-  converstaionId: string;
+};
+type newMessage = {
+  conversationId: string;
+  messages: Message;
 };
 
 const initialState: initialState = {
-  messages: [],
-  hasMore: false,
-  converstaionId: "",
+  activeConversationId: "",
+  conversations: [
+    {
+      conversationId: "",
+      messages: [],
+      hasMore: false,
+    },
+  ],
 };
 
 const messageSlice = createSlice({
   name: "message",
   initialState: initialState,
   reducers: {
-    setMessages: (state, action: PayloadAction<Message[]>) => {
-      state.messages = action.payload;
-    },
-    setHasMore: (state, action: PayloadAction<boolean>) => {
-      state.hasMore = action.payload;
-    },
-    addOldMessages: (state, action: PayloadAction<Message[]>) => {
-      state.messages = [...action.payload, ...state.messages];
-    },
-    addNewMessage: (state, action: PayloadAction<Message>) => {
-      state.messages = [...state.messages, action.payload];
-    },
-    updateLastMessage: (state, action: PayloadAction<Message>) => {
-      const latestMessage = state.messages[state.messages.length - 1];
-      if (
-        latestMessage &&
-        latestMessage.conversation === action.payload.conversation
-      ) {
-        state.messages[state.messages.length - 1] = action.payload;
+    addNewMessage: (state, action: PayloadAction<newMessage>) => {
+      const conversation = state.conversations.find(
+        (conversation) =>
+          conversation.conversationId === action.payload.conversationId,
+      );
+      if (conversation) {
+        conversation.messages = [
+          ...conversation.messages,
+          action.payload.messages,
+        ];
       }
     },
-    setConversationId: (state, action: PayloadAction<string>) => {
-      state.converstaionId = action.payload;
+    updateLastMessage: (state, action: PayloadAction<newMessage>) => {
+      const conversation = state.conversations.find(
+        (conversation) =>
+          conversation.conversationId === action.payload.conversationId,
+      );
+      if (conversation) {
+        const latestMessage =
+          conversation.messages[conversation.messages.length - 1];
+        if (
+          latestMessage &&
+          latestMessage.conversation === action.payload.conversationId
+        ) {
+          conversation.messages[conversation.messages.length - 1] =
+            action.payload.messages;
+        }
+      }
+    },
+    setActiveConversationId: (state, action: PayloadAction<string>) => {
+      state.activeConversationId = action.payload;
+    },
+    addMessages: (state, action: PayloadAction<conversation>) => {
+      const conversation = state.conversations.find(
+        (conversation) =>
+          conversation.conversationId === action.payload.conversationId,
+      );
+      if (conversation) {
+        conversation.messages = [
+          ...action.payload.messages,
+          ...conversation.messages,
+        ];
+        conversation.hasMore = action.payload.hasMore;
+      } else {
+        state.conversations.push({
+          conversationId: action.payload.conversationId,
+          messages: action.payload.messages,
+          hasMore: action.payload.hasMore,
+        });
+      }
     },
   },
 });
 
 export const {
-  setMessages,
-  setHasMore,
-  addOldMessages,
   addNewMessage,
   updateLastMessage,
-  setConversationId,
+  setActiveConversationId,
+  addMessages,
 } = messageSlice.actions;
 export default messageSlice.reducer;

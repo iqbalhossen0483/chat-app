@@ -1,13 +1,11 @@
 import { useAppDispatch, useAppSelector } from "@/store";
 import { useLazyGetMessagesQuery } from "@/store/api/chatApiSlice";
 import {
-  addOldMessages,
-  setConversationId,
-  setHasMore,
-  setMessages,
+  addMessages,
+  setActiveConversationId,
 } from "@/store/slice/messageSlice";
-import { Conversation } from "@/types/type";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Conversation, Message } from "@/types/type";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ChatInputForm from "./ChatInputForm";
 import ChatMessagesList from "./ChatMessagesList";
 import GroupChatHeader from "./GroupChatHeader";
@@ -35,22 +33,42 @@ export default function ChatArea({
   const isInitialLoadRef = useRef(true);
   const previousScrollRef = useRef({ height: 0, top: 0 });
   const dispatch = useAppDispatch();
-  const { messages, hasMore, converstaionId } = useAppSelector(
+  const { activeConversationId, conversations } = useAppSelector(
     (state) => state.message,
   );
+
+  const messagesData = useMemo(() => {
+    return conversations.find((c) => c.conversationId === activeConversationId);
+  }, [activeConversationId, conversations]);
 
   useEffect(() => {
     async function loadInitialMessage() {
       try {
         setIsLoading(true);
+
+        // check if data is already loaded
+        const alreadyLoaded = conversations.find(
+          (c) => c.conversationId === conversation._id,
+        );
+        if (alreadyLoaded) {
+          dispatch(setActiveConversationId(conversation._id));
+          return;
+        }
+
+        // fetch data
         const data = await fetchMessages({
           conversationId: conversation._id,
           limit: 10,
         }).unwrap();
 
-        dispatch(setMessages(data.messages));
-        dispatch(setHasMore(data.hasMore));
-        dispatch(setConversationId(conversation._id));
+        dispatch(
+          addMessages({
+            conversationId: conversation._id,
+            messages: data.messages,
+            hasMore: data.hasMore,
+          }),
+        );
+        dispatch(setActiveConversationId(conversation._id));
       } catch (err: unknown) {
         console.error(err);
         setError(true);
@@ -60,7 +78,7 @@ export default function ChatArea({
     }
     loadInitialMessage();
     isInitialLoadRef.current = true;
-  }, [conversation._id, dispatch, fetchMessages]);
+  }, [conversation._id, conversations, dispatch, fetchMessages]);
 
   async function loadOlderMessages() {
     try {
@@ -75,15 +93,20 @@ export default function ChatArea({
 
       setIsFetchingMore(true);
 
-      const oldestMessage = messages[0];
+      const oldestMessage = messagesData?.messages[0];
       const data = await fetchMessages({
         conversationId: conversation._id,
         limit: 10,
-        before: oldestMessage._id,
+        before: oldestMessage?._id,
       }).unwrap();
 
-      dispatch(addOldMessages(data.messages));
-      dispatch(setHasMore(data.hasMore));
+      dispatch(
+        addMessages({
+          conversationId: conversation._id,
+          messages: data.messages,
+          hasMore: data.hasMore,
+        }),
+      );
     } catch (err: unknown) {
       console.error(err);
       setError(true);
@@ -102,9 +125,9 @@ export default function ChatArea({
     const isAtTop = scrollTop <= 50;
     if (
       isAtTop &&
-      hasMore &&
+      messagesData?.hasMore &&
       !isFetchingMore &&
-      converstaionId === conversation._id
+      activeConversationId === conversation._id
     ) {
       loadOlderMessages();
     }
@@ -112,12 +135,12 @@ export default function ChatArea({
 
   // initial load scroll to bottom
   useEffect(() => {
-    if (isLoading || messages.length === 0) return;
+    if (isLoading || messagesData?.messages.length === 0) return;
     if (!isInitialLoadRef.current || !messagesEndRef.current) return;
 
     messagesEndRef.current.scrollIntoView({ behavior: "instant" });
     isInitialLoadRef.current = false;
-  }, [messages, isLoading]);
+  }, [isLoading, messagesData?.messages.length]);
 
   // if user near bottom, scroll to bottom
   const isNearBottom = () => {
@@ -135,10 +158,9 @@ export default function ChatArea({
   }
   useEffect(() => {
     if (!shouldScrollToBottomRef.current || !messagesEndRef.current) return;
-    console.log("every message scroll");
     messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     shouldScrollToBottomRef.current = false;
-  }, [messages, shouldScrollToBottomRef]);
+  }, [shouldScrollToBottomRef]);
 
   // preserve scroll position when older messages are loaded
   useLayoutEffect(() => {
@@ -147,7 +169,7 @@ export default function ChatArea({
 
     const { height, top } = previousScrollRef.current;
     if (!height) return;
-    console.log("preserve scroll");
+
     const heightDifference = container.scrollHeight - height;
     container.scrollTop = top + heightDifference;
 
@@ -155,7 +177,7 @@ export default function ChatArea({
       height: 0,
       top: 0,
     };
-  }, [messages]);
+  }, []);
 
   const isGroup = conversation.type === "group";
 
@@ -170,7 +192,7 @@ export default function ChatArea({
 
       {/* Messages List Area */}
       <ChatMessagesList
-        messages={messages}
+        messages={messagesData?.messages ?? ([] as Message[])}
         isLoading={isLoading}
         error={error}
         currentUserId={currentUserId}
