@@ -8,9 +8,13 @@ import Sidebar from "./Sidebar";
 
 interface ChatLayoutProps {
   currentUser?: { name?: string | null; phone?: string | null; id?: string };
+  shouldScrollToBottomRef: React.RefObject<boolean>;
 }
 
-export default function ChatLayout({ currentUser }: ChatLayoutProps) {
+export default function ChatLayout({
+  currentUser,
+  shouldScrollToBottomRef,
+}: ChatLayoutProps) {
   const [activeConversationId, setActiveConversationId] = useState<
     string | undefined
   >();
@@ -67,6 +71,7 @@ export default function ChatLayout({ currentUser }: ChatLayoutProps) {
             conversation={activeConversation}
             currentUserId={currentUser?.id}
             onBack={() => setActiveConversationId(undefined)}
+            shouldScrollToBottomRef={shouldScrollToBottomRef}
           />
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
@@ -98,4 +103,3 @@ export default function ChatLayout({ currentUser }: ChatLayoutProps) {
     </div>
   );
 }
-

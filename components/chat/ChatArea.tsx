@@ -2,6 +2,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { useLazyGetMessagesQuery } from "@/store/api/chatApiSlice";
 import {
   addOldMessages,
+  setConversationId,
   setHasMore,
   setMessages,
 } from "@/store/slice/messageSlice";
@@ -16,12 +17,14 @@ interface ChatAreaProps {
   conversation: Conversation;
   currentUserId?: string;
   onBack?: () => void;
+  shouldScrollToBottomRef: React.RefObject<boolean>;
 }
 
 export default function ChatArea({
   conversation,
   currentUserId,
   onBack,
+  shouldScrollToBottomRef,
 }: ChatAreaProps) {
   const [error, setError] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -30,10 +33,11 @@ export default function ChatArea({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const isInitialLoadRef = useRef(true);
-  const shouldScrollToBottomRef = useRef(false);
   const previousScrollRef = useRef({ height: 0, top: 0 });
   const dispatch = useAppDispatch();
-  const { messages, hasMore } = useAppSelector((state) => state.message);
+  const { messages, hasMore, converstaionId } = useAppSelector(
+    (state) => state.message,
+  );
 
   useEffect(() => {
     async function loadInitialMessage() {
@@ -46,6 +50,7 @@ export default function ChatArea({
 
         dispatch(setMessages(data.messages));
         dispatch(setHasMore(data.hasMore));
+        dispatch(setConversationId(conversation._id));
       } catch (err: unknown) {
         console.error(err);
         setError(true);
@@ -54,6 +59,7 @@ export default function ChatArea({
       }
     }
     loadInitialMessage();
+    isInitialLoadRef.current = true;
   }, [conversation._id, dispatch, fetchMessages]);
 
   async function loadOlderMessages() {
@@ -90,9 +96,16 @@ export default function ChatArea({
     if (!scrollContainerRef.current) return;
     const { scrollTop } = scrollContainerRef.current;
 
+    isNearBottom();
+
     // top detection
     const isAtTop = scrollTop <= 50;
-    if (isAtTop && hasMore && !isFetchingMore) {
+    if (
+      isAtTop &&
+      hasMore &&
+      !isFetchingMore &&
+      converstaionId === conversation._id
+    ) {
       loadOlderMessages();
     }
   };
@@ -104,7 +117,7 @@ export default function ChatArea({
 
     messagesEndRef.current.scrollIntoView({ behavior: "instant" });
     isInitialLoadRef.current = false;
-  }, [messages.length, isLoading]);
+  }, [messages, isLoading]);
 
   // if user near bottom, scroll to bottom
   const isNearBottom = () => {
@@ -122,10 +135,10 @@ export default function ChatArea({
   }
   useEffect(() => {
     if (!shouldScrollToBottomRef.current || !messagesEndRef.current) return;
-
+    console.log("every message scroll");
     messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     shouldScrollToBottomRef.current = false;
-  }, [messages]);
+  }, [messages, shouldScrollToBottomRef]);
 
   // preserve scroll position when older messages are loaded
   useLayoutEffect(() => {
@@ -134,7 +147,7 @@ export default function ChatArea({
 
     const { height, top } = previousScrollRef.current;
     if (!height) return;
-
+    console.log("preserve scroll");
     const heightDifference = container.scrollHeight - height;
     container.scrollTop = top + heightDifference;
 

@@ -28,6 +28,7 @@ export default function ChatInputForm({
 
     try {
       setText("");
+      onNewMessage();
       dispatch(
         addNewMessage({
           _id: Date.now().toString(),
@@ -43,8 +44,6 @@ export default function ChatInputForm({
         conversationId,
         text: text.trim(),
       }).unwrap();
-
-      onNewMessage();
     } catch (err) {
       errorHandler(err, "Failed to send message");
     }

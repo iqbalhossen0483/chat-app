@@ -1,9 +1,16 @@
-import { Message, SingleConversationApiResponse } from "@/types/type";
+import { Message } from "@/types/type";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
-const initialState: SingleConversationApiResponse = {
+type initialState = {
+  messages: Message[];
+  hasMore: boolean;
+  converstaionId: string;
+};
+
+const initialState: initialState = {
   messages: [],
   hasMore: false,
+  converstaionId: "",
 };
 
 const messageSlice = createSlice({
@@ -31,6 +38,9 @@ const messageSlice = createSlice({
         state.messages[state.messages.length - 1] = action.payload;
       }
     },
+    setConversationId: (state, action: PayloadAction<string>) => {
+      state.converstaionId = action.payload;
+    },
   },
 });
 
@@ -40,5 +50,6 @@ export const {
   addOldMessages,
   addNewMessage,
   updateLastMessage,
+  setConversationId,
 } = messageSlice.actions;
 export default messageSlice.reducer;

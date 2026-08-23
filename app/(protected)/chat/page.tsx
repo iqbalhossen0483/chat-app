@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 
 export default function ChatPage() {
   const { data: session } = useSession();
-  useSocket();
+  const { shouldScrollToBottomRef } = useSocket();
 
   const currentUser = {
     id: session?.user?.id,
@@ -14,5 +14,10 @@ export default function ChatPage() {
     phone: session?.user?.phone,
   };
 
-  return <ChatLayout currentUser={currentUser} />;
+  return (
+    <ChatLayout
+      currentUser={currentUser}
+      shouldScrollToBottomRef={shouldScrollToBottomRef}
+    />
+  );
 }
