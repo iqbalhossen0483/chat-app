@@ -11,6 +11,7 @@ import {
   SingleConversationApiResponse,
   UserApiResponse,
 } from "@/types/type";
+import { updateLastMessage } from "../slice/messageSlice";
 import { apiSlice } from "./apiSlice";
 
 export const chatApiSlice = apiSlice.injectEndpoints({
@@ -66,10 +67,14 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, _error, { conversationId }) => [
-        { type: "Message", id: conversationId },
-        "Conversation",
-      ],
+      invalidatesTags: ["Conversation"],
+      // update the last message of same conversation
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(updateLastMessage(data));
+        } catch {}
+      },
     }),
 
     // Group endpoints

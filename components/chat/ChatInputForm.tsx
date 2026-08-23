@@ -1,27 +1,50 @@
 import Button from "@/components/ui/Button";
 import { errorHandler } from "@/services/error/errorHandler";
+import { useAppDispatch } from "@/store";
 import { useSendMessageMutation } from "@/store/api/chatApiSlice";
+import { addNewMessage } from "@/store/slice/messageSlice";
 import { Send } from "lucide-react";
+import { useSession } from "next-auth/react";
 import React, { useState } from "react";
 
 interface ChatInputFormProps {
   conversationId: string;
+  onNewMessage: () => void;
 }
 
-export default function ChatInputForm({ conversationId }: ChatInputFormProps) {
+export default function ChatInputForm({
+  conversationId,
+  onNewMessage,
+}: ChatInputFormProps) {
   const [text, setText] = useState("");
   const [sendMessage, { isLoading: isSending }] = useSendMessageMutation();
+  const dispatch = useAppDispatch();
+  const session = useSession();
+  const currentUserId = session.data?.user?.id as string;
 
   const handleSend = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!text.trim() || isSending) return;
 
     try {
+      setText("");
+      dispatch(
+        addNewMessage({
+          _id: Date.now().toString(),
+          text,
+          status: "sending",
+          conversation: conversationId,
+          createdAt: new Date().toISOString(),
+          sender: currentUserId,
+        }),
+      );
+
       await sendMessage({
         conversationId,
         text: text.trim(),
       }).unwrap();
-      setText("");
+
+      onNewMessage();
     } catch (err) {
       errorHandler(err, "Failed to send message");
     }

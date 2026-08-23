@@ -1,6 +1,12 @@
+import { useAppDispatch, useAppSelector } from "@/store";
 import { useLazyGetMessagesQuery } from "@/store/api/chatApiSlice";
-import { Conversation, SingleConversationApiResponse } from "@/types/type";
-import { useEffect, useRef, useState } from "react";
+import {
+  addOldMessages,
+  setHasMore,
+  setMessages,
+} from "@/store/slice/messageSlice";
+import { Conversation } from "@/types/type";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ChatInputForm from "./ChatInputForm";
 import ChatMessagesList from "./ChatMessagesList";
 import GroupChatHeader from "./GroupChatHeader";
@@ -17,27 +23,29 @@ export default function ChatArea({
   currentUserId,
   onBack,
 }: ChatAreaProps) {
-  const [data, setData] = useState<SingleConversationApiResponse>({
-    messages: [],
-    hasMore: false,
-  });
   const [error, setError] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [fetchMessages] = useLazyGetMessagesQuery();
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const isInitialLoadRef = useRef(true);
+  const shouldScrollToBottomRef = useRef(false);
+  const previousScrollRef = useRef({ height: 0, top: 0 });
+  const dispatch = useAppDispatch();
+  const { messages, hasMore } = useAppSelector((state) => state.message);
 
   useEffect(() => {
     async function loadInitialMessage() {
       try {
         setIsLoading(true);
-        const result = await fetchMessages({
+        const data = await fetchMessages({
           conversationId: conversation._id,
           limit: 10,
         }).unwrap();
-        setData({ messages: result.messages, hasMore: result.hasMore });
+
+        dispatch(setMessages(data.messages));
+        dispatch(setHasMore(data.hasMore));
       } catch (err: unknown) {
         console.error(err);
         setError(true);
@@ -46,20 +54,30 @@ export default function ChatArea({
       }
     }
     loadInitialMessage();
-  }, [conversation._id, fetchMessages]);
+  }, [conversation._id, dispatch, fetchMessages]);
 
-  async function fetchMoreMessages() {
+  async function loadOlderMessages() {
     try {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+
+      // Save current position BEFORE fetching
+      previousScrollRef.current = {
+        height: container.scrollHeight,
+        top: container.scrollTop,
+      };
+
       setIsFetchingMore(true);
-      const result = await fetchMessages({
+
+      const oldestMessage = messages[0];
+      const data = await fetchMessages({
         conversationId: conversation._id,
         limit: 10,
-        before: data.messages[0]._id,
+        before: oldestMessage._id,
       }).unwrap();
-      setData((prev) => ({
-        messages: [...prev.messages, ...result.messages],
-        hasMore: result.hasMore,
-      }));
+
+      dispatch(addOldMessages(data.messages));
+      dispatch(setHasMore(data.hasMore));
     } catch (err: unknown) {
       console.error(err);
       setError(true);
@@ -70,25 +88,61 @@ export default function ChatArea({
 
   const handleScroll = () => {
     if (!scrollContainerRef.current) return;
-    const { scrollTop, scrollHeight, clientHeight } =
-      scrollContainerRef.current;
-
-    // bottom detection
-    const isAtBottom = scrollHeight - scrollTop - clientHeight < 80;
-    setIsUserScrolledUp(!isAtBottom);
+    const { scrollTop } = scrollContainerRef.current;
 
     // top detection
     const isAtTop = scrollTop <= 50;
-    if (isAtTop && data.hasMore && !isFetchingMore) {
-      fetchMoreMessages();
+    if (isAtTop && hasMore && !isFetchingMore) {
+      loadOlderMessages();
     }
   };
 
+  // initial load scroll to bottom
   useEffect(() => {
-    if (!isUserScrolledUp) {
-      messagesEndRef.current?.scrollIntoView();
-    }
-  }, [data, isUserScrolledUp]);
+    if (isLoading || messages.length === 0) return;
+    if (!isInitialLoadRef.current || !messagesEndRef.current) return;
+
+    messagesEndRef.current.scrollIntoView({ behavior: "instant" });
+    isInitialLoadRef.current = false;
+  }, [messages.length, isLoading]);
+
+  // if user near bottom, scroll to bottom
+  const isNearBottom = () => {
+    const container = scrollContainerRef.current;
+
+    if (!container) return false;
+
+    return (
+      container.scrollHeight - container.scrollTop - container.clientHeight <=
+      80
+    );
+  };
+  function prepareForNewMessage() {
+    shouldScrollToBottomRef.current = isNearBottom();
+  }
+  useEffect(() => {
+    if (!shouldScrollToBottomRef.current || !messagesEndRef.current) return;
+
+    messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    shouldScrollToBottomRef.current = false;
+  }, [messages]);
+
+  // preserve scroll position when older messages are loaded
+  useLayoutEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const { height, top } = previousScrollRef.current;
+    if (!height) return;
+
+    const heightDifference = container.scrollHeight - height;
+    container.scrollTop = top + heightDifference;
+
+    previousScrollRef.current = {
+      height: 0,
+      top: 0,
+    };
+  }, [messages]);
 
   const isGroup = conversation.type === "group";
 
@@ -103,7 +157,7 @@ export default function ChatArea({
 
       {/* Messages List Area */}
       <ChatMessagesList
-        messages={data.messages}
+        messages={messages}
         isLoading={isLoading}
         error={error}
         currentUserId={currentUserId}
@@ -114,7 +168,10 @@ export default function ChatArea({
       />
 
       {/* Message Input Form */}
-      <ChatInputForm conversationId={conversation._id} />
+      <ChatInputForm
+        conversationId={conversation._id}
+        onNewMessage={prepareForNewMessage}
+      />
     </div>
   );
 }

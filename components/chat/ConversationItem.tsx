@@ -1,18 +1,15 @@
 import Avatar from "@/components/ui/Avatar";
 import { Conversation } from "@/types/type";
 import { Users } from "lucide-react";
-import React from "react";
 
 interface ConversationItemProps {
   conversation: Conversation;
-  currentUserId?: string;
   isActive: boolean;
   onClick: () => void;
 }
 
 export default function ConversationItem({
   conversation,
-  currentUserId: _currentUserId,
   isActive,
   onClick,
 }: ConversationItemProps) {
@@ -21,20 +18,18 @@ export default function ConversationItem({
     ? conversation.name || "Group Chat"
     : conversation.participant?.name || "User";
 
-  const displayPhone = !isGroup
-    ? conversation.participant?.phone
-    : `${conversation.participants?.length || 0} members`;
-
   const lastMessageText = conversation.lastMessage?.text || "No messages yet";
   const lastMessageTime = conversation.lastMessage?.createdAt
     ? new Date(conversation.lastMessage.createdAt).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
+        hour12: true,
       })
     : conversation.updatedAt
       ? new Date(conversation.updatedAt).toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
+          hour12: true,
         })
       : "";
 

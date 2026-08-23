@@ -16,6 +16,7 @@ export default function MessageBubble({
   const formattedTime = new Date(message.createdAt).toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: true,
   });
 
   return (
@@ -45,7 +46,7 @@ export default function MessageBubble({
             isMe ? "text-white/80" : "text-muted-foreground"
           }`}
         >
-          {formattedTime}
+          {message.status === "sending" ? "Sending..." : formattedTime}
         </div>
       </div>
     </div>

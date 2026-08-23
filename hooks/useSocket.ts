@@ -1,5 +1,6 @@
 import { useAppDispatch } from "@/store";
 import { chatApiSlice } from "@/store/api/chatApiSlice";
+import { addNewMessage } from "@/store/slice/messageSlice";
 import { Message } from "@/types/type";
 import { useSession } from "next-auth/react";
 import { useEffect } from "react";
@@ -22,17 +23,7 @@ export function useSocket() {
     });
 
     socket.on("message:new", (message: Message) => {
-      dispatch(
-        chatApiSlice.util.updateQueryData(
-          "getMessages",
-          message.conversation,
-          (draft) => {
-            if (!draft.messages.some((m) => m._id === message._id)) {
-              draft.messages.push(message);
-            }
-          },
-        ),
-      );
+      dispatch(addNewMessage(message));
       dispatch(chatApiSlice.util.invalidateTags(["Conversation"]));
     });
 

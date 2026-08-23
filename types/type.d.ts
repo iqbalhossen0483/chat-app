@@ -11,6 +11,7 @@ export interface Message {
   sender: string;
   text: string;
   createdAt: string;
+  status: "delivered" | "read" | "sending" | "failed";
 }
 
 export interface ConversationParticipant {
