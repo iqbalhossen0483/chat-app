@@ -5,6 +5,7 @@ import {
   Conversation,
   CreateGroupBody,
   CreateGroupResponse,
+  GetMessageParams,
   SendMessageBody,
   SendMessageResponse,
   SingleConversationApiResponse,
@@ -38,20 +39,25 @@ export const chatApiSlice = apiSlice.injectEndpoints({
         invalidatesTags: ["Conversation"],
       },
     ),
-    getMessages: builder.query<SingleConversationApiResponse, string>({
-      query: (conversationId) => `/conversations/${conversationId}/messages`,
-      providesTags: (_result, _error, conversationId) => [
-        { type: "Message", id: conversationId },
-      ],
-      transformResponse: (
-        response: SingleConversationApiResponse,
-      ): SingleConversationApiResponse => {
-        return {
-          ...response,
-          messages: [...response.messages].reverse(),
-        };
+    getMessages: builder.query<SingleConversationApiResponse, GetMessageParams>(
+      {
+        query: ({ conversationId, limit = 20, before }) => ({
+          url: `/conversations/${conversationId}/messages`,
+          params: { limit, ...(before && { before }) },
+        }),
+        providesTags: (_result, _error, { conversationId }) => [
+          { type: "Message", id: conversationId },
+        ],
+        transformResponse: (
+          response: SingleConversationApiResponse,
+        ): SingleConversationApiResponse => {
+          return {
+            ...response,
+            messages: [...response.messages].reverse(),
+          };
+        },
       },
-    }),
+    ),
 
     // Messages endpoints
     sendMessage: builder.mutation<SendMessageResponse, SendMessageBody>({
@@ -127,6 +133,7 @@ export const {
   useGetConversationsQuery,
   useStartDirectConversationMutation,
   useGetMessagesQuery,
+  useLazyGetMessagesQuery,
   useSendMessageMutation,
   useCreateGroupMutation,
   useAddParticipantsMutation,

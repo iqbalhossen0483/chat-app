@@ -1,6 +1,6 @@
-import { useGetMessagesQuery } from "@/store/api/chatApiSlice";
-import { Conversation } from "@/types/type";
-import React from "react";
+import { useLazyGetMessagesQuery } from "@/store/api/chatApiSlice";
+import { Conversation, SingleConversationApiResponse } from "@/types/type";
+import { useEffect, useRef, useState } from "react";
 import ChatInputForm from "./ChatInputForm";
 import ChatMessagesList from "./ChatMessagesList";
 import GroupChatHeader from "./GroupChatHeader";
@@ -17,11 +17,78 @@ export default function ChatArea({
   currentUserId,
   onBack,
 }: ChatAreaProps) {
-  const {
-    data: messages = { messages: [] },
-    isLoading,
-    error,
-  } = useGetMessagesQuery(conversation._id);
+  const [data, setData] = useState<SingleConversationApiResponse>({
+    messages: [],
+    hasMore: false,
+  });
+  const [error, setError] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [fetchMessages] = useLazyGetMessagesQuery();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
+  const [isFetchingMore, setIsFetchingMore] = useState(false);
+
+  useEffect(() => {
+    async function loadInitialMessage() {
+      try {
+        setIsLoading(true);
+        const result = await fetchMessages({
+          conversationId: conversation._id,
+          limit: 10,
+        }).unwrap();
+        setData({ messages: result.messages, hasMore: result.hasMore });
+      } catch (err: unknown) {
+        console.error(err);
+        setError(true);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadInitialMessage();
+  }, [conversation._id, fetchMessages]);
+
+  async function fetchMoreMessages() {
+    try {
+      setIsFetchingMore(true);
+      const result = await fetchMessages({
+        conversationId: conversation._id,
+        limit: 10,
+        before: data.messages[0]._id,
+      }).unwrap();
+      setData((prev) => ({
+        messages: [...prev.messages, ...result.messages],
+        hasMore: result.hasMore,
+      }));
+    } catch (err: unknown) {
+      console.error(err);
+      setError(true);
+    } finally {
+      setIsFetchingMore(false);
+    }
+  }
+
+  const handleScroll = () => {
+    if (!scrollContainerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } =
+      scrollContainerRef.current;
+
+    // bottom detection
+    const isAtBottom = scrollHeight - scrollTop - clientHeight < 80;
+    setIsUserScrolledUp(!isAtBottom);
+
+    // top detection
+    const isAtTop = scrollTop <= 50;
+    if (isAtTop && data.hasMore && !isFetchingMore) {
+      fetchMoreMessages();
+    }
+  };
+
+  useEffect(() => {
+    if (!isUserScrolledUp) {
+      messagesEndRef.current?.scrollIntoView();
+    }
+  }, [data, isUserScrolledUp]);
 
   const isGroup = conversation.type === "group";
 
@@ -36,10 +103,14 @@ export default function ChatArea({
 
       {/* Messages List Area */}
       <ChatMessagesList
-        messages={messages}
+        messages={data.messages}
         isLoading={isLoading}
         error={error}
         currentUserId={currentUserId}
+        messagesEndRef={messagesEndRef}
+        scrollContainerRef={scrollContainerRef}
+        onScroll={handleScroll}
+        isFetchingMore={isFetchingMore}
       />
 
       {/* Message Input Form */}
@@ -47,4 +118,3 @@ export default function ChatArea({
     </div>
   );
 }
-

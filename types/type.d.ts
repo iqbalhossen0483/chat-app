@@ -75,3 +75,9 @@ export type AddMemberToAGroupBody = {
 };
 
 export type AddMemberToGroupResponse = Conversation;
+
+export type GetMessageParams = {
+  conversationId: string;
+  limit?: number;
+  before?: string;
+};

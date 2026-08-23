@@ -1,14 +1,18 @@
 import Typography from "@/components/ui/Typography";
 import { Message } from "@/types/type";
-import { Users } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import { LoaderPinwheel, Users } from "lucide-react";
+import { RefObject } from "react";
 import MessageBubble from "./MessageBubble";
 
 interface ChatMessagesListProps {
-  messages: { messages: Message[] };
+  messages: Message[];
   isLoading: boolean;
-  error: unknown;
+  error: boolean;
   currentUserId?: string;
+  messagesEndRef?: RefObject<HTMLDivElement | null>;
+  scrollContainerRef?: RefObject<HTMLDivElement | null>;
+  onScroll: () => void;
+  isFetchingMore: boolean;
 }
 
 export default function ChatMessagesList({
@@ -16,31 +20,22 @@ export default function ChatMessagesList({
   isLoading,
   error,
   currentUserId,
+  messagesEndRef,
+  scrollContainerRef,
+  onScroll,
+  isFetchingMore,
 }: ChatMessagesListProps) {
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
-
-  const handleScroll = () => {
-    if (!scrollContainerRef.current) return;
-    const { scrollTop, scrollHeight, clientHeight } =
-      scrollContainerRef.current;
-    const isAtBottom = scrollHeight - scrollTop - clientHeight < 80;
-    setIsUserScrolledUp(!isAtBottom);
-  };
-
-  useEffect(() => {
-    if (!isUserScrolledUp) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages, isUserScrolledUp]);
-
   return (
     <div
       ref={scrollContainerRef}
-      onScroll={handleScroll}
+      onScroll={onScroll}
       className="flex-1 overflow-y-auto p-6 space-y-3"
     >
+      {isFetchingMore && (
+        <div className="flex justify-center">
+          <LoaderPinwheel className="animate-spin text-gray-600 dark:text-white size-5" />
+        </div>
+      )}
       {isLoading ? (
         <div className="flex items-center justify-center h-full">
           <Typography
@@ -59,7 +54,7 @@ export default function ChatMessagesList({
             Failed to load messages. Please try again.
           </Typography>
         </div>
-      ) : messages.messages.length === 0 ? (
+      ) : messages.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-full text-center">
           <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-3">
             <Users className="w-8 h-8" />
@@ -78,7 +73,7 @@ export default function ChatMessagesList({
           </Typography>
         </div>
       ) : (
-        messages.messages.map((msg, index) => (
+        messages.map((msg, index) => (
           <MessageBubble
             key={index}
             message={msg}
